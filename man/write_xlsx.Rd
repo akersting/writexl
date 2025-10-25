@@ -37,9 +37,10 @@ to enable support for 4GB+ xlsx files. Not all platforms can read this.}
 
 \item{format_mat}{matrix or list of matrices, one for each data frame in \code{x} and
 with matching dimensions, indicating which of the \code{formats} to apply to a cell.
-An \code{NA} value means no formatting for the respective cell. The matrices can refer
-to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
-to be a named list.}
+An \code{NA} (or \code{0}) value means no formatting for the respective cell. The matrices
+can refer to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
+to be a named list. For efficiency reasons, it is recommended to use integer matrices
+without \code{NA}s, i.e. use \code{0L} to indicate "no formatting".}
 
 \item{comment_headers}{a character vector of comments to add to the header row wrapped
 in \code{I()}. \code{NA} implies no comment for the respective cell.}

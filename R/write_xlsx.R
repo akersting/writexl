@@ -27,9 +27,10 @@
 #' @param formats a list of formats, each created by a call to \code{\link{new_format}}
 #' @param format_mat matrix or list of matrices, one for each data frame in \code{x} and
 #' with matching dimensions, indicating which of the \code{formats} to apply to a cell.
-#' An \code{NA} value means no formatting for the respective cell. The matrices can refer
-#' to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
-#' to be a named list.
+#' An \code{NA} (or \code{0}) value means no formatting for the respective cell. The matrices
+#' can refer to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
+#' to be a named list. For efficiency reasons, it is recommended to use integer matrices
+#' without \code{NA}s, i.e. use \code{0L} to indicate "no formatting".
 #' @param comment_headers a character vector of comments to add to the header row wrapped
 #' in \code{I()}. \code{NA} implies no comment for the respective cell.
 #' @param comments ignored for now.
@@ -194,11 +195,15 @@ normalize_format_spec <- function(format_spec, formats) {
       attributes(ids) <- attributes(spec)  # makes ids a matrix if spec is
       ids
     } else {
-      if (!isTRUE(checkmate::check_integerish(spec, lower = 1, upper = length(formats))))
+      if (!isTRUE(checkmate::check_integerish(spec, lower = 0, upper = length(formats))))
         stop("not all formats used in '", spec_arg, "' are defined in 'formats'")
-      spec <- round(spec)
-      storage.mode(spec) <- "integer"
-      spec[is.na(spec)] <- 0L
+      if (!is.integer(spec)) {
+        spec <- round(spec)
+        storage.mode(spec) <- "integer"
+      }
+      if (anyNA(spec)) {
+        spec[is.na(spec)] <- 0L
+      }
       spec
     }
   })
