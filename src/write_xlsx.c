@@ -252,6 +252,8 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
           double val = Rf_isReal(col) ? REAL(col)[i] : INTEGER(col)[i];
           if(Rf_isReal(col) ? R_FINITE(val) : val != NA_INTEGER)
             assert_lxw(worksheet_write_number(sheet, cursor, j, 25569 + val, this_format));
+          else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
         }; continue;
         case COL_POSIXCT: {
           double val = REAL(col)[i];
@@ -260,18 +262,23 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
             if(val >= 60.0)
               val = val + 1.0;
             assert_lxw(worksheet_write_number(sheet, cursor, j, val , this_format));
-          }
+          } else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
         }; continue;
         case COL_STRING:{
           SEXP val = STRING_ELT(col, i);
           // NB: xlsx does distinguish between empty string and NA
           if(val != NA_STRING && Rf_length(val))
             assert_lxw(worksheet_write_string(sheet, cursor, j, Rf_translateCharUTF8(val), this_format));
+          else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
         }; continue;
         case COL_FORMULA:{
           SEXP val = STRING_ELT(col, i);
           if(val != NA_STRING && Rf_length(val))
             assert_lxw(worksheet_write_formula(sheet, cursor, j, Rf_translateCharUTF8(val), this_format));
+          else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
         }; continue;
         case COL_HYPERLINK:{
           SEXP val = STRING_ELT(col, i);
@@ -286,16 +293,22 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
             assert_lxw(worksheet_write_string(sheet, cursor, j, "-Inf", this_format));
           else if(R_FINITE(val)) // skips NA and NAN
             assert_lxw(worksheet_write_number(sheet, cursor, j, val, this_format));
+          else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
         }; continue;
         case COL_INTEGER:{
           int val = INTEGER(col)[i];
           if(val != NA_INTEGER)
             assert_lxw(worksheet_write_number(sheet, cursor, j, val, this_format));
+          else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
         }; continue;
         case COL_LOGICAL:{
           int val = LOGICAL(col)[i];
           if(val != NA_LOGICAL)
             assert_lxw(worksheet_write_boolean(sheet, cursor, j, val, this_format));
+          else
+            assert_lxw(worksheet_write_blank(sheet, cursor, j, this_format));
           }; continue;
         default:
           continue;
