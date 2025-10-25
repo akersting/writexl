@@ -15,7 +15,9 @@ write_xlsx(
   format_mat = NULL,
   comment_headers = NULL,
   comments = list(),
-  comment_mat = NULL
+  comment_mat = NULL,
+  properties = list(),
+  custom_properties = list()
 )
 }
 \arguments{
@@ -55,6 +57,15 @@ to \code{NULL} explicitly in the call to \code{\link{new_comment}} for clarity.}
 \item{comment_mat}{character matrix of comments wrapped in \code{I()} or list of
 such matrices, one for each data frame in \code{x} and with matching dimensions.
 \code{NA} implies no comment for the respective cell.}
+
+\item{properties}{a named list with scalar values for some or all of the following
+properties: "title", "subject", "author", "manager", "company", "category",
+"keywords", "comments", "status", "hyperlink_base" and "created". All of the values
+must be strings, except for "created", which must be of type "POSIXct".}
+
+\item{custom_properties}{a named list of scalar values of types "character",
+"logical", "numeric", "Date" or "POSIXct" to set as custom properties for the
+workbook. Excel limits both names and values to 255 characters.}
 }
 \description{
 Writes a data frame to an xlsx file. To create an xlsx with (multiple) named

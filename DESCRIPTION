@@ -24,4 +24,5 @@ Suggests:
 Language: en-US
 SystemRequirements: zlib
 Imports: 
-    checkmate
+    checkmate,
+    lubridate

@@ -42,13 +42,21 @@
 #' @param comment_mat character matrix of comments wrapped in \code{I()} or list of
 #' such matrices, one for each data frame in \code{x} and with matching dimensions.
 #' \code{NA} implies no comment for the respective cell.
+#' @param properties a named list with scalar values for some or all of the following
+#' properties: "title", "subject", "author", "manager", "company", "category",
+#' "keywords", "comments", "status", "hyperlink_base" and "created". All of the values
+#' must be strings, except for "created", which must be of type "POSIXct".
+#' @param custom_properties a named list of scalar values of types "character",
+#' "logical", "numeric", "Date" or "POSIXct" to set as custom properties for the
+#' workbook. Excel limits both names and values to 255 characters.
 #' @examples # Roundtrip example with single excel sheet named 'mysheet'
 #' tmp <- write_xlsx(list(mysheet = iris))
 #' readxl::read_xlsx(tmp)
 write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
                        format_headers = TRUE, use_zip64 = FALSE, formats = list(),
                        format_mat = NULL, comment_headers = NULL,
-                       comments = list(), comment_mat = NULL){
+                       comments = list(), comment_mat = NULL,
+                       properties = list(), custom_properties = list()){
   if(is.data.frame(x))
     x <- list(x)
   if(!is.list(x) || !all(vapply(x, is.data.frame, logical(1))))
@@ -150,6 +158,42 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
     stopifnot(all(vapply(comment_mat, function(mat) is.character(mat) && inherits(mat, "AsIs"), NA)))
   }
 
+  # process properties ----
+  all_char_properties <- c("title", "subject", "author", "manager", "company", "category",
+                           "keywords", "comments", "status", "hyperlink_base")
+  checkmate::assert_list(properties, names = "unique")
+  checkmate::assert_subset(names(properties), c(all_char_properties, "created"))
+  lapply(properties[all_char_properties], checkmate::assert_string, null.ok = TRUE, .var.name = "propterties[[i]]")
+  checkmate::assert_posixct(properties[["created"]], len = 1, null.ok = TRUE)
+  properties <- properties[c(all_char_properties, "created")]
+  if (!is.null(properties[["created"]]))
+    properties[["created"]] <- as.double(properties[["created"]])
+
+  # process custom_properties ----
+  checkmate::assert_list(custom_properties,
+                         c("character", "logical", "numeric", "Date", "POSIXct"),
+                         names = "unique")
+  checkmate::assert_character(names(custom_properties), max.chars = 255, null.ok = TRUE)
+  custom_properties <- lapply(custom_properties, function(prop) {
+    checkmate::assert_scalar(prop, .var.name = "custom_propterties[[i]]")
+    if (is.character(prop)) {
+      checkmate::assert_string(prop, max.chars = 255, .var.name = "custom_propterties[[i]]")
+    } else if (is.numeric(prop)) {
+      as.double(prop)
+    } else if (inherits(prop, "Date") || inherits(prop, "POSIXct")) {
+      c(  # use double vec, not list -> easier in C code
+        year  = as.integer(lubridate::year(prop)),
+        month = as.integer(lubridate::month(prop)),
+        day   = as.integer(lubridate::day(prop)),
+        hour  = as.integer(lubridate::hour(prop)), # hour, min & sec seem to be ignored by Excel
+        min   = as.integer(lubridate::minute(prop)),
+        sec   = as.double(lubridate::second(prop))
+      )
+    } else {
+      prop
+    }
+  })
+
   if(any(nchar(names(x)) > 31)){
     warning("Truncating sheet name(s) to 31 characters")
     names(x) <- substring(names(x), 1, 29)
@@ -162,7 +206,8 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
   stopifnot(is.character(path) && length(path))
   path <- normalizePath(path, mustWork = FALSE)
   ret <- .Call(C_write_data_frame_list, x, path, col_names, format_headers, use_zip64,
-               formats, format_mat, comment_headers, comments, comment_mat)
+               formats, format_mat, comment_headers, comments, comment_mat,
+               properties, custom_properties)
   invisible(ret)
 }
 

@@ -72,7 +72,8 @@ SEXP C_set_tempdir(SEXP dir){
 
 SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP format_headers, SEXP use_zip64,
                              SEXP format_list, SEXP format_mat_list,
-                             SEXP comment_headers, SEXP comment_list, SEXP comment_mat_list){
+                             SEXP comment_headers, SEXP comment_list, SEXP comment_mat_list,
+                             SEXP properties, SEXP custom_properties){
   assert_that(Rf_isVectorList(df_list), "Object is not a list");
   assert_that(Rf_isString(file) && Rf_length(file), "Invalid file path");
   assert_that(Rf_isLogical(col_names), "col_names must be logical");
@@ -85,6 +86,54 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   };
   lxw_workbook *workbook = workbook_new_opt(Rf_translateChar(STRING_ELT(file, 0)), &options);
   assert_that(workbook, "failed to create workbook");
+
+  //set properties
+  lxw_doc_properties props = {
+    .title          = TYPEOF(VECTOR_ELT(properties,  0)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  0))) : NULL,
+    .subject        = TYPEOF(VECTOR_ELT(properties,  1)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  1))) : NULL,
+    .author         = TYPEOF(VECTOR_ELT(properties,  2)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  2))) : NULL,
+    .manager        = TYPEOF(VECTOR_ELT(properties,  3)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  3))) : NULL,
+    .company        = TYPEOF(VECTOR_ELT(properties,  4)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  4))) : NULL,
+    .category       = TYPEOF(VECTOR_ELT(properties,  5)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  5))) : NULL,
+    .keywords       = TYPEOF(VECTOR_ELT(properties,  6)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  6))) : NULL,
+    .comments       = TYPEOF(VECTOR_ELT(properties,  9)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  7))) : NULL,
+    .status         = TYPEOF(VECTOR_ELT(properties,  8)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  8))) : NULL,
+    .hyperlink_base = TYPEOF(VECTOR_ELT(properties,  9)) == STRSXP  ? CHAR(Rf_asChar(VECTOR_ELT(properties,  9))) : NULL,
+    .created        = TYPEOF(VECTOR_ELT(properties, 10)) == REALSXP ?      Rf_asReal(VECTOR_ELT(properties, 10))  : 0
+  };
+  assert_lxw(workbook_set_properties(workbook, &props));
+
+  //set custom_properties
+  SEXP custom_properties_names = PROTECT(Rf_getAttrib(custom_properties, R_NamesSymbol));
+  for(size_t i = 0; i < Rf_length(custom_properties); i++) {
+    SEXP this_prop = VECTOR_ELT(custom_properties, i);
+    char * this_name = CHAR(STRING_ELT(custom_properties_names, i));
+
+    switch(TYPEOF(this_prop)) {
+    case STRSXP:
+      assert_lxw(workbook_set_custom_property_string(workbook, this_name, CHAR(Rf_asChar(this_prop))));
+      break;
+    case LGLSXP:
+      assert_lxw(workbook_set_custom_property_boolean(workbook, this_name, Rf_asLogical(this_prop)));
+      break;
+    case REALSXP:
+      if (Rf_length(this_prop) == 1)
+        assert_lxw(workbook_set_custom_property_number(workbook, this_name, Rf_asReal(this_prop)));
+      else {
+        lxw_datetime dt = {
+          .year  = REAL(this_prop)[0],
+          .month = REAL(this_prop)[1],
+          .day   = REAL(this_prop)[2],
+          .hour  = REAL(this_prop)[3],
+          .min   = REAL(this_prop)[4],
+          .sec   = REAL(this_prop)[5]
+        };
+        assert_lxw(workbook_set_custom_property_datetime(workbook, this_name, &dt));
+      }
+      break;
+    };
+  }
+  UNPROTECT(1);
 
   //how to format dates
   lxw_format * date = workbook_add_format(workbook);
@@ -193,7 +242,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
     UNPROTECT(1); //this_names_vec
   }
 
-  //create formats
+  //create comments
   Comment * comments = (Comment *) R_alloc(max(Rf_length(comment_list), 1), sizeof(Comment));
   memset(&comments[0], 0, sizeof(Comment));  // default of all .options is 0
   for(size_t i = 0; i < Rf_length(comment_list); i++) {
@@ -399,7 +448,7 @@ SEXP C_lxw_version(void){
 static const R_CallMethodDef CallEntries[] = {
   {"C_lxw_version",           (DL_FUNC) &C_lxw_version,            0},
   {"C_set_tempdir",           (DL_FUNC) &C_set_tempdir,            1},
-  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 10},
+  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 12},
   {NULL, NULL, 0}
 };
 
