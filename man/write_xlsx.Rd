@@ -10,7 +10,9 @@ write_xlsx(
   path = tempfile(fileext = ".xlsx"),
   col_names = TRUE,
   format_headers = TRUE,
-  use_zip64 = FALSE
+  use_zip64 = FALSE,
+  formats = list(),
+  format_mat = NULL
 )
 }
 \arguments{
@@ -24,6 +26,14 @@ write_xlsx(
 
 \item{use_zip64}{use \href{https://en.wikipedia.org/wiki/Zip_(file_format)#ZIP64}{zip64}
 to enable support for 4GB+ xlsx files. Not all platforms can read this.}
+
+\item{formats}{a list of formats, each created by a call to \code{\link{new_format}}}
+
+\item{format_mat}{matrix or list of matrices, one for each data frame in \code{x} and
+with matching dimensions, indicating which of the \code{formats} to apply to a cell.
+An \code{NA} value means no formatting for the respective cell. The matrices can refer
+to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
+to be a named list.}
 }
 \description{
 Writes a data frame to an xlsx file. To create an xlsx with (multiple) named

@@ -65,7 +65,8 @@ SEXP C_set_tempdir(SEXP dir){
   return Rf_mkString(TEMPDIR);
 }
 
-SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP format_headers, SEXP use_zip64){
+SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP format_headers, SEXP use_zip64,
+                             SEXP format_list, SEXP format_mat_list){
   assert_that(Rf_isVectorList(df_list), "Object is not a list");
   assert_that(Rf_isString(file) && Rf_length(file), "Invalid file path");
   assert_that(Rf_isLogical(col_names), "col_names must be logical");
@@ -98,9 +99,102 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   format_set_underline(hyperlink, LXW_UNDERLINE_SINGLE);
   format_set_font_color(hyperlink, LXW_COLOR_BLUE);
 
+  //create formats
+  lxw_format ** formats = (lxw_format **) R_alloc(Rf_length(format_list) + 1, sizeof(lxw_format *));
+  formats[0] = NULL;
+  for(size_t i = 1; i < Rf_length(format_list) + 1; i++) {
+    SEXP this_format_vec = VECTOR_ELT(format_list, i - 1);
+    SEXP this_names_vec = Rf_getAttrib(this_format_vec, R_NamesSymbol);
+    formats[i] = workbook_add_format(workbook);
+
+    for(size_t j = 0; j < Rf_length(this_format_vec); j++) {
+      SEXP this_format_j = VECTOR_ELT(this_format_vec, j);
+      char * this_name_j = CHAR(STRING_ELT(this_names_vec, j));
+
+      if (strcmp(this_name_j, "font_name") == 0) {
+        format_set_font_name(formats[i], CHAR(Rf_asChar(this_format_j)));
+      } else if (strcmp(this_name_j, "font_size") == 0) {
+        format_set_font_size(formats[i], Rf_asReal(this_format_j));
+      } else if (strcmp(this_name_j, "font_color") == 0) {
+        format_set_font_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "bold") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_bold(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "italic") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_italic(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "underline") == 0) {
+        format_set_underline(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "font_strikeout") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_font_strikeout(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "font_script") == 0) {
+        format_set_font_script(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "num_format") == 0) {
+        format_set_num_format(formats[i], CHAR(Rf_asChar(this_format_j)));
+      } else if (strcmp(this_name_j, "unlocked") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_unlocked(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "hidden") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_hidden(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "halign") == 0) {
+        format_set_align(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "valign") == 0) {
+        format_set_align(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "rotation") == 0) {
+        format_set_rotation(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "text_wrap") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_text_wrap(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "indent") == 0) {
+        format_set_indent(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "shrink") == 0) {
+        if (Rf_asLogical(this_format_j)) {
+          format_set_shrink(formats[i]);
+        }
+      } else if (strcmp(this_name_j, "pattern") == 0) {
+        format_set_pattern(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "bg_color") == 0) {
+        format_set_bg_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "fg_color") == 0) {
+        format_set_fg_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "border") == 0) {
+        format_set_border(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "bottom") == 0) {
+        format_set_bottom(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "top") == 0) {
+        format_set_top(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "left") == 0) {
+        format_set_left(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "right") == 0) {
+        format_set_right(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "border_color") == 0) {
+        format_set_border_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "bottom_color") == 0) {
+        format_set_bottom_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "top_color") == 0) {
+        format_set_top_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "left_color") == 0) {
+        format_set_left_color(formats[i], Rf_asInteger(this_format_j));
+      } else if (strcmp(this_name_j, "right_color") == 0) {
+        format_set_right_color(formats[i], Rf_asInteger(this_format_j));
+      } else {
+        Rf_error(this_name_j);
+      }
+    }
+  }
+
   //iterate over sheets
   SEXP df_names = PROTECT(Rf_getAttrib(df_list, R_NamesSymbol));
   for(size_t s = 0; s < Rf_length(df_list); s++){
+    int * format_mat = INTEGER(VECTOR_ELT(format_mat_list, s));
 
     //create sheet
     const char * sheet_name = Rf_length(df_names) > s && Rf_length(STRING_ELT(df_names, s)) ? \
@@ -146,13 +240,14 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
     // Need to iterate by row first for performance
     for (size_t i = 0; i < rows; i++) {
       for(size_t j = 0; j < cols; j++){
+        lxw_format * this_format = formats[format_mat[j * rows + i]];
         SEXP col = VECTOR_ELT(df, j);
         if(Rf_length(col) <= i) continue;
         switch(coltypes[j]){
         case COL_DATE:{
           double val = Rf_isReal(col) ? REAL(col)[i] : INTEGER(col)[i];
           if(Rf_isReal(col) ? R_FINITE(val) : val != NA_INTEGER)
-            assert_lxw(worksheet_write_number(sheet, cursor, j, 25569 + val, NULL));
+            assert_lxw(worksheet_write_number(sheet, cursor, j, 25569 + val, this_format));
         }; continue;
         case COL_POSIXCT: {
           double val = REAL(col)[i];
@@ -160,19 +255,19 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
             val = 25568.0 + val / (24*60*60);
             if(val >= 60.0)
               val = val + 1.0;
-            assert_lxw(worksheet_write_number(sheet, cursor, j, val , NULL));
+            assert_lxw(worksheet_write_number(sheet, cursor, j, val , this_format));
           }
         }; continue;
         case COL_STRING:{
           SEXP val = STRING_ELT(col, i);
           // NB: xlsx does distinguish between empty string and NA
           if(val != NA_STRING && Rf_length(val))
-            assert_lxw(worksheet_write_string(sheet, cursor, j, Rf_translateCharUTF8(val), NULL));
+            assert_lxw(worksheet_write_string(sheet, cursor, j, Rf_translateCharUTF8(val), this_format));
         }; continue;
         case COL_FORMULA:{
           SEXP val = STRING_ELT(col, i);
           if(val != NA_STRING && Rf_length(val))
-            assert_lxw(worksheet_write_formula(sheet, cursor, j, Rf_translateCharUTF8(val), NULL));
+            assert_lxw(worksheet_write_formula(sheet, cursor, j, Rf_translateCharUTF8(val), this_format));
         }; continue;
         case COL_HYPERLINK:{
           SEXP val = STRING_ELT(col, i);
@@ -182,21 +277,21 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
         case COL_REAL:{
           double val = REAL(col)[i];
           if(val == R_PosInf)
-            assert_lxw(worksheet_write_string(sheet, cursor, j, "Inf", NULL));
+            assert_lxw(worksheet_write_string(sheet, cursor, j, "Inf", this_format));
           else if(val == R_NegInf)
-            assert_lxw(worksheet_write_string(sheet, cursor, j, "-Inf", NULL));
+            assert_lxw(worksheet_write_string(sheet, cursor, j, "-Inf", this_format));
           else if(R_FINITE(val)) // skips NA and NAN
-            assert_lxw(worksheet_write_number(sheet, cursor, j, val, NULL));
+            assert_lxw(worksheet_write_number(sheet, cursor, j, val, this_format));
         }; continue;
         case COL_INTEGER:{
           int val = INTEGER(col)[i];
           if(val != NA_INTEGER)
-            assert_lxw(worksheet_write_number(sheet, cursor, j, val, NULL));
+            assert_lxw(worksheet_write_number(sheet, cursor, j, val, this_format));
         }; continue;
         case COL_LOGICAL:{
           int val = LOGICAL(col)[i];
           if(val != NA_LOGICAL)
-            assert_lxw(worksheet_write_boolean(sheet, cursor, j, val, NULL));
+            assert_lxw(worksheet_write_boolean(sheet, cursor, j, val, this_format));
           }; continue;
         default:
           continue;
@@ -219,7 +314,7 @@ SEXP C_lxw_version(void){
 static const R_CallMethodDef CallEntries[] = {
   {"C_lxw_version",           (DL_FUNC) &C_lxw_version,           0},
   {"C_set_tempdir",           (DL_FUNC) &C_set_tempdir,           1},
-  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 5},
+  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 7},
   {NULL, NULL, 0}
 };
 
