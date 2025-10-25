@@ -86,26 +86,27 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
     checkmate::check_matrix(format_mat, null.ok = TRUE),
     checkmate::check_list(format_mat, types = "matrix", null.ok = TRUE)
   )
-  if (is.matrix(format_mat))
-    format_mat <- list(format_mat)
-  else if (is.null(format_mat))
-    format_mat <- lapply(x, function(df) matrix(NA_integer_, nrow(df), ncol(df)))
 
-  # ensure dims of mats in format_mat match those of dfs in x
-  stopifnot(length(x) == length(format_mat))
-  stopifnot(all(vapply(seq_along(x), function(i) identical(dim(x[[i]]), dim(format_mat[[i]])), NA)))
+  if (!is.null(format_mat)) {
+    if (is.matrix(format_mat))
+      format_mat <- list(format_mat)
 
-  # convert format_mat into a list of integer matrices and replace NA (indicating no format) with 0L
-  format_mat <- normalize_format_spec(format_mat, formats)
+    # ensure dims of mats in format_mat match those of dfs in x
+    stopifnot(length(x) == length(format_mat))
+    stopifnot(all(vapply(seq_along(x), function(i) identical(dim(x[[i]]), dim(format_mat[[i]])), NA)))
 
-  # ensure dates and date-times are correctly formatted, except if explicitly requested otherwise
-  ret <- fix_formats(x = x, formats = formats, format_mat = format_mat, what = "Date", num_format = "yyyy-mm-dd")
-  formats <- ret[["formats"]]
-  format_mat <- ret[["format_mat"]]
+    # convert format_mat into a list of integer matrices and replace NA (indicating no format) with 0L
+    format_mat <- normalize_format_spec(format_mat, formats)
 
-  ret <- fix_formats(x = x, formats = formats, format_mat = format_mat, what = "POSIXct", num_format = "yyyy-mm-dd HH:mm:ss UTC")
-  formats <- ret[["formats"]]
-  format_mat <- ret[["format_mat"]]
+    # ensure dates and date-times are correctly formatted, except if explicitly requested otherwise
+    ret <- fix_formats(x = x, formats = formats, format_mat = format_mat, what = "Date", num_format = "yyyy-mm-dd")
+    formats <- ret[["formats"]]
+    format_mat <- ret[["format_mat"]]
+
+    ret <- fix_formats(x = x, formats = formats, format_mat = format_mat, what = "POSIXct", num_format = "yyyy-mm-dd HH:mm:ss UTC")
+    formats <- ret[["formats"]]
+    format_mat <- ret[["format_mat"]]
+  }
 
   # process comment_headers ----
   checkmate::assert(
@@ -130,17 +131,18 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
     checkmate::check_matrix(comment_mat, null.ok = TRUE),
     checkmate::check_list(comment_mat, types = "matrix", null.ok = TRUE)
   )
-  if (is.matrix(comment_mat))
-    comment_mat <- list(comment_mat)
-  else if (is.null(comment_mat))
-    comment_mat <- lapply(x, function(df) I(matrix(NA_character_, nrow(df), ncol(df))))
 
-  # ensure dims of mats in comment_mat match those of dfs in x
-  stopifnot(length(x) == length(comment_mat))
-  stopifnot(all(vapply(seq_along(x), function(i) identical(dim(x[[i]]), dim(comment_mat[[i]])), NA)))
+  if (!is.null(comment_mat)) {
+    if (is.matrix(comment_mat))
+      comment_mat <- list(comment_mat)
 
-  # until we implement the rest ...
-  stopifnot(all(vapply(comment_mat, function(mat) is.character(mat) && inherits(mat, "AsIs"), NA)))
+    # ensure dims of mats in comment_mat match those of dfs in x
+    stopifnot(length(x) == length(comment_mat))
+    stopifnot(all(vapply(seq_along(x), function(i) identical(dim(x[[i]]), dim(comment_mat[[i]])), NA)))
+
+    # until we implement the rest ...
+    stopifnot(all(vapply(comment_mat, function(mat) is.character(mat) && inherits(mat, "AsIs"), NA)))
+  }
 
   if(any(nchar(names(x)) > 31)){
     warning("Truncating sheet name(s) to 31 characters")

@@ -190,8 +190,15 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   //iterate over sheets
   SEXP df_names = PROTECT(Rf_getAttrib(df_list, R_NamesSymbol));
   for(size_t s = 0; s < Rf_length(df_list); s++){
-    int * format_mat = INTEGER(VECTOR_ELT(format_mat_list, s));
-    SEXP comment_mat = VECTOR_ELT(comment_mat_list, s);
+    int * format_mat = NULL;
+    if (format_mat_list != R_NilValue) {
+      format_mat = INTEGER(VECTOR_ELT(format_mat_list, s));
+    }
+
+    SEXP comment_mat = NULL;
+    if (comment_mat_list != R_NilValue) {
+      comment_mat = VECTOR_ELT(comment_mat_list, s);
+    }
 
     //create sheet
     const char * sheet_name = Rf_length(df_names) > s && Rf_length(STRING_ELT(df_names, s)) ? \
@@ -240,11 +247,14 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
     // Need to iterate by row first for performance
     for (size_t i = 0; i < rows; i++) {
       for(size_t j = 0; j < cols; j++){
-        lxw_format * this_format = formats[format_mat[j * rows + i]];
+        lxw_format * this_format = NULL;
+        if (format_mat_list != R_NilValue)
+          this_format = formats[format_mat[j * rows + i]];
+
         SEXP col = VECTOR_ELT(df, j);
         if(Rf_length(col) <= i) continue;
 
-        if (STRING_ELT(comment_mat, j * rows + i) != NA_STRING)
+        if (comment_mat_list != R_NilValue && STRING_ELT(comment_mat, j * rows + i) != NA_STRING)
           assert_lxw(worksheet_write_comment(sheet, cursor, j, Rf_translateCharUTF8(STRING_ELT(comment_mat, j * rows + i))));
 
         switch(coltypes[j]){
