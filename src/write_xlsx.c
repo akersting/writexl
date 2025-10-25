@@ -19,6 +19,11 @@ typedef enum {
   COL_UNKNOWN
 } R_COL_TYPE;
 
+typedef struct comment {
+  char * comment;
+  lxw_comment_options options;
+} Comment;
+
 #define assert_that(a, b) bail_if(!a, b)
 
 #define max(a,b) (a > b) ? a : b
@@ -66,7 +71,8 @@ SEXP C_set_tempdir(SEXP dir){
 }
 
 SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP format_headers, SEXP use_zip64,
-                             SEXP format_list, SEXP format_mat_list, SEXP comment_headers, SEXP comment_mat_list){
+                             SEXP format_list, SEXP format_mat_list,
+                             SEXP comment_headers, SEXP comment_list, SEXP comment_mat_list){
   assert_that(Rf_isVectorList(df_list), "Object is not a list");
   assert_that(Rf_isString(file) && Rf_length(file), "Invalid file path");
   assert_that(Rf_isLogical(col_names), "col_names must be logical");
@@ -187,6 +193,58 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
     UNPROTECT(1); //this_names_vec
   }
 
+  //create formats
+  Comment * comments = (Comment *) R_alloc(max(Rf_length(comment_list), 1), sizeof(Comment));
+  memset(&comments[0], 0, sizeof(Comment));  // default of all .options is 0
+  for(size_t i = 0; i < Rf_length(comment_list); i++) {
+    memset(&comments[i], 0, sizeof(Comment));
+
+    SEXP this_comment_vec = VECTOR_ELT(comment_list, i);
+    SEXP this_names_vec = PROTECT(Rf_getAttrib(this_comment_vec, R_NamesSymbol));
+
+    for(size_t j = 0; j < Rf_length(this_comment_vec); j++) {
+      SEXP this_comment_j = VECTOR_ELT(this_comment_vec, j);
+      char * this_name_j = CHAR(STRING_ELT(this_names_vec, j));
+
+      if (strcmp(this_name_j, "comment") == 0) {
+        comments[i].comment = Rf_translateCharUTF8(STRING_ELT(this_comment_j, 0));
+      } else if (strcmp(this_name_j, "author") == 0) {
+        comments[i].options.author = Rf_translateCharUTF8(STRING_ELT(this_comment_j, 0));
+      } else if (strcmp(this_name_j, "visible") == 0) {
+        if (Rf_asLogical(this_comment_j)) {
+          comments[i].options.visible = LXW_COMMENT_DISPLAY_VISIBLE;
+        } else {
+          comments[i].options.visible = LXW_COMMENT_DISPLAY_HIDDEN;
+        }
+      } else if (strcmp(this_name_j, "width") == 0) {
+        comments[i].options.width = Rf_asInteger(this_comment_j);
+      } else if (strcmp(this_name_j, "height") == 0) {
+        comments[i].options.height = Rf_asInteger(this_comment_j);
+      } else if (strcmp(this_name_j, "x_scale") == 0) {
+        comments[i].options.x_scale = Rf_asReal(this_comment_j);
+      } else if (strcmp(this_name_j, "y_scale") == 0) {
+        comments[i].options.y_scale = Rf_asReal(this_comment_j);
+      } else if (strcmp(this_name_j, "color") == 0) {
+        comments[i].options.color = Rf_asInteger(this_comment_j);
+      } else if (strcmp(this_name_j, "font_name") == 0) {
+        comments[i].options.font_name = CHAR(Rf_asChar(this_comment_j));
+      } else if (strcmp(this_name_j, "font_size") == 0) {
+        comments[i].options.font_size = Rf_asReal(this_comment_j);
+      } else if (strcmp(this_name_j, "start_row") == 0) {
+        comments[i].options.start_row = Rf_asInteger(this_comment_j);
+      } else if (strcmp(this_name_j, "start_col") == 0) {
+        comments[i].options.start_col = Rf_asInteger(this_comment_j);
+      } else if (strcmp(this_name_j, "x_offset") == 0) {
+        comments[i].options.x_offset = Rf_asInteger(this_comment_j);
+      } else if (strcmp(this_name_j, "y_offset") == 0) {
+        comments[i].options.y_offset = Rf_asInteger(this_comment_j);
+      } else {
+        Rf_error(this_name_j);
+      }
+    }
+    UNPROTECT(1); //this_names_vec
+  }
+
   //iterate over sheets
   SEXP df_names = PROTECT(Rf_getAttrib(df_list, R_NamesSymbol));
   for(size_t s = 0; s < Rf_length(df_list); s++){
@@ -219,7 +277,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
       for(size_t i = 0; i < Rf_length(names); i++) {
         assert_lxw(worksheet_write_string(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(names, i)), formats[this_format_headers[i]]));
         if (STRING_ELT(this_comment_headers, i) != NA_STRING)
-          assert_lxw(worksheet_write_comment(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(this_comment_headers, i))));
+          assert_lxw(worksheet_write_comment_opt(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(this_comment_headers, i)), &comments[0].options));
       }
       cursor++;
     }
@@ -255,7 +313,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
         if(Rf_length(col) <= i) continue;
 
         if (comment_mat_list != R_NilValue && STRING_ELT(comment_mat, j * rows + i) != NA_STRING)
-          assert_lxw(worksheet_write_comment(sheet, cursor, j, Rf_translateCharUTF8(STRING_ELT(comment_mat, j * rows + i))));
+          assert_lxw(worksheet_write_comment_opt(sheet, cursor, j, Rf_translateCharUTF8(STRING_ELT(comment_mat, j * rows + i)), &comments[0].options));
 
         switch(coltypes[j]){
         case COL_DATE:{
@@ -339,9 +397,9 @@ SEXP C_lxw_version(void){
 }
 
 static const R_CallMethodDef CallEntries[] = {
-  {"C_lxw_version",           (DL_FUNC) &C_lxw_version,           0},
-  {"C_set_tempdir",           (DL_FUNC) &C_set_tempdir,           1},
-  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 9},
+  {"C_lxw_version",           (DL_FUNC) &C_lxw_version,            0},
+  {"C_set_tempdir",           (DL_FUNC) &C_set_tempdir,            1},
+  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 10},
   {NULL, NULL, 0}
 };
 

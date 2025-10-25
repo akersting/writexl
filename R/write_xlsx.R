@@ -33,7 +33,12 @@
 #' without \code{NA}s, i.e. use \code{0L} to indicate "no formatting".
 #' @param comment_headers a character vector of comments to add to the header row wrapped
 #' in \code{I()}. \code{NA} implies no comment for the respective cell.
-#' @param comments ignored for now.
+#' @param comments a list of comments, each created by a call to \code{\link{new_comment}}.
+#' These comments can be referenced (by index and name) by \code{comment_mat}
+#' (note: this is not implemented yet). Additionally, the very first object of this list
+#' is used to set the options for comments created by a \code{comment_mat} wrapped in
+#' \code{I()}. In this case the \code{comment} element is ignored and should be set
+#' to \code{NULL} explicitly in the call to \code{\link{new_comment}} for clarity.
 #' @param comment_mat character matrix of comments wrapped in \code{I()} or list of
 #' such matrices, one for each data frame in \code{x} and with matching dimensions.
 #' \code{NA} implies no comment for the respective cell.
@@ -51,6 +56,7 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
   x <- lapply(x, normalize_df)
 
   checkmate::assert_list(formats, types = "lxw_format")
+  checkmate::assert_list(comments, types = "lxw_comment")
 
   # process format_headers ----
   checkmate::assert(
@@ -156,7 +162,7 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
   stopifnot(is.character(path) && length(path))
   path <- normalizePath(path, mustWork = FALSE)
   ret <- .Call(C_write_data_frame_list, x, path, col_names, format_headers, use_zip64,
-               formats, format_mat, comment_headers, comment_mat)
+               formats, format_mat, comment_headers, comments, comment_mat)
   invisible(ret)
 }
 
@@ -454,6 +460,65 @@ lxw_format_borders <- c(
   LXW_BORDER_MEDIUM_DASH_DOT_DOT = 12L,
   LXW_BORDER_SLANT_DASH_DOT = 13L
 )
+
+#' Create a New LXW Comment
+#'
+#' This function creates a new comment object which can be used as an element of
+#' the \code{comments} argument of \code{\link{write_xlsx}}.
+#'
+#' Please see the documentation of
+#' \href{https://libxlsxwriter.github.io/structlxw__comment__options.html}{libxlsxwriter}
+#' for more details on the various options.
+#'
+#' @param comment (string) the comment.
+#' @param ... must not be used.
+#' @param author (string) the author of the comment.
+#' @param visible (boolean) should the comment be visible when the worksheet is opened?
+#' @param width,height (int) width/height of the comment box in pixels.
+#' @param x_scale,y_scale (number) width/height of the comment box as a factor of the default.
+#' @param color (int or string) the background color of comment box.
+#' @param font_name (string) the name of the font.
+#' @param font_size (number) the font size.
+#' @param start_row,start_col (int) row/col where the comment will appear.
+#' @param x_offset,y_offset (int) offset from the left/top of the cell in pixels.
+#'
+#' @section Colors: \code{color} can either be given (directly) as an RGB int value
+#' in the range \code{0x000000} to \code{0xFFFFFF}, or as a string understood by
+#' \code{\link[grDevices]{col2rgb}}, i.e. typically a color name as returned by
+#' \code{\link[grDevices]{colors}}.
+#'
+#' @returns An object of class \code{lxw_comment}.
+#' @export
+new_comment <- function(comment, ..., author = NULL, visible = NULL,
+                        width = NULL, height = NULL, x_scale = NULL,
+                        y_scale = NULL, color = NULL, font_name = NULL,
+                        font_size = NULL, start_row = NULL, start_col = NULL,
+                        x_offset = NULL, y_offset = NULL) {
+  checkmate::assert_string(comment, null.ok = TRUE)
+  stopifnot(!length(list(...)))
+  checkmate::assert_string(author, null.ok = TRUE)
+  checkmate::assert_flag(visible, null.ok = TRUE)
+  width <- checkmate::assert_int(width, null.ok = TRUE, lower = 0, coerce = TRUE)
+  height <- checkmate::assert_int(height, null.ok = TRUE, lower = 0, coerce = TRUE)
+  checkmate::assert_number(x_scale, lower = 0, finite = TRUE, null.ok = TRUE)
+  if (!is.null(x_scale)) x_scale <- as.double(x_scale)
+  checkmate::assert_number(y_scale, lower = 0, finite = TRUE, null.ok = TRUE)
+  if (!is.null(y_scale)) y_scale <- as.double(y_scale)
+  color <- process_color(color)
+  checkmate::assert_string(font_name, null.ok = TRUE)
+  checkmate::assert_number(font_size, lower = 0, finite = TRUE, null.ok = TRUE)
+  if (!is.null(font_size)) font_size <- as.double(font_size)
+  start_row <- checkmate::assert_int(start_row, null.ok = TRUE, lower = 0, coerce = TRUE)
+  start_col <- checkmate::assert_int(start_col, null.ok = TRUE, lower = 0, coerce = TRUE)
+  x_offset <- checkmate::assert_int(x_offset, null.ok = TRUE, coerce = TRUE)
+  y_offset <- checkmate::assert_int(y_offset, null.ok = TRUE, coerce = TRUE)
+
+  l <- as.list(environment())
+  structure(
+    l[!vapply(l, is.null, NA)],
+    class = "lxw_comment"
+  )
+}
 
 process_color <- function(col) {
   checkmate::assert(

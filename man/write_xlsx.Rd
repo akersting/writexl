@@ -45,7 +45,12 @@ without \code{NA}s, i.e. use \code{0L} to indicate "no formatting".}
 \item{comment_headers}{a character vector of comments to add to the header row wrapped
 in \code{I()}. \code{NA} implies no comment for the respective cell.}
 
-\item{comments}{ignored for now.}
+\item{comments}{a list of comments, each created by a call to \code{\link{new_comment}}.
+These comments can be referenced (by index and name) by \code{comment_mat}
+(note: this is not implemented yet). Additionally, the very first object of this list
+is used to set the options for comments created by a \code{comment_mat} wrapped in
+\code{I()}. In this case the \code{comment} element is ignored and should be set
+to \code{NULL} explicitly in the call to \code{\link{new_comment}} for clarity.}
 
 \item{comment_mat}{character matrix of comments wrapped in \code{I()} or list of
 such matrices, one for each data frame in \code{x} and with matching dimensions.
