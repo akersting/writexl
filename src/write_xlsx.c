@@ -66,7 +66,7 @@ SEXP C_set_tempdir(SEXP dir){
 }
 
 SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP format_headers, SEXP use_zip64,
-                             SEXP format_list, SEXP format_mat_list){
+                             SEXP format_list, SEXP format_mat_list, SEXP comment_headers, SEXP comment_mat_list){
   assert_that(Rf_isVectorList(df_list), "Object is not a list");
   assert_that(Rf_isString(file) && Rf_length(file), "Invalid file path");
   assert_that(Rf_isLogical(col_names), "col_names must be logical");
@@ -191,6 +191,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   SEXP df_names = PROTECT(Rf_getAttrib(df_list, R_NamesSymbol));
   for(size_t s = 0; s < Rf_length(df_list); s++){
     int * format_mat = INTEGER(VECTOR_ELT(format_mat_list, s));
+    SEXP comment_mat = VECTOR_ELT(comment_mat_list, s);
 
     //create sheet
     const char * sheet_name = Rf_length(df_names) > s && Rf_length(STRING_ELT(df_names, s)) ? \
@@ -207,8 +208,11 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
     //create header row
     if(Rf_asLogical(col_names)){
       int * this_format_headers = INTEGER(VECTOR_ELT(format_headers, s));
+      SEXP this_comment_headers = VECTOR_ELT(comment_headers, s);
       for(size_t i = 0; i < Rf_length(names); i++) {
-        worksheet_write_string(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(names, i)), formats[this_format_headers[i]]);
+        assert_lxw(worksheet_write_string(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(names, i)), formats[this_format_headers[i]]));
+        if (STRING_ELT(this_comment_headers, i) != NA_STRING)
+          assert_lxw(worksheet_write_comment(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(this_comment_headers, i))));
       }
       cursor++;
     }
@@ -239,6 +243,10 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
         lxw_format * this_format = formats[format_mat[j * rows + i]];
         SEXP col = VECTOR_ELT(df, j);
         if(Rf_length(col) <= i) continue;
+
+        if (STRING_ELT(comment_mat, j * rows + i) != NA_STRING)
+          assert_lxw(worksheet_write_comment(sheet, cursor, j, Rf_translateCharUTF8(STRING_ELT(comment_mat, j * rows + i))));
+
         switch(coltypes[j]){
         case COL_DATE:{
           double val = Rf_isReal(col) ? REAL(col)[i] : INTEGER(col)[i];
@@ -310,7 +318,7 @@ SEXP C_lxw_version(void){
 static const R_CallMethodDef CallEntries[] = {
   {"C_lxw_version",           (DL_FUNC) &C_lxw_version,           0},
   {"C_set_tempdir",           (DL_FUNC) &C_set_tempdir,           1},
-  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 7},
+  {"C_write_data_frame_list", (DL_FUNC) &C_write_data_frame_list, 9},
   {NULL, NULL, 0}
 };
 

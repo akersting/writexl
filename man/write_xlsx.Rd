@@ -12,7 +12,10 @@ write_xlsx(
   format_headers = TRUE,
   use_zip64 = FALSE,
   formats = list(),
-  format_mat = NULL
+  format_mat = NULL,
+  comment_headers = NULL,
+  comments = list(),
+  comment_mat = NULL
 )
 }
 \arguments{
@@ -37,6 +40,15 @@ with matching dimensions, indicating which of the \code{formats} to apply to a c
 An \code{NA} value means no formatting for the respective cell. The matrices can refer
 to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
 to be a named list.}
+
+\item{comment_headers}{a character vector of comments to add to the header row wrapped
+in \code{I()}. \code{NA} implies no comment for the respective cell.}
+
+\item{comments}{ignored for now.}
+
+\item{comment_mat}{character matrix of comments wrapped in \code{I()} or list of
+such matrices, one for each data frame in \code{x} and with matching dimensions.
+\code{NA} implies no comment for the respective cell.}
 }
 \description{
 Writes a data frame to an xlsx file. To create an xlsx with (multiple) named

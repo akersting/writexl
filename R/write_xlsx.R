@@ -30,12 +30,19 @@
 #' An \code{NA} value means no formatting for the respective cell. The matrices can refer
 #' to the \code{formats} by (integer) ids or by name. The latter requires \code{formats}
 #' to be a named list.
+#' @param comment_headers a character vector of comments to add to the header row wrapped
+#' in \code{I()}. \code{NA} implies no comment for the respective cell.
+#' @param comments ignored for now.
+#' @param comment_mat character matrix of comments wrapped in \code{I()} or list of
+#' such matrices, one for each data frame in \code{x} and with matching dimensions.
+#' \code{NA} implies no comment for the respective cell.
 #' @examples # Roundtrip example with single excel sheet named 'mysheet'
 #' tmp <- write_xlsx(list(mysheet = iris))
 #' readxl::read_xlsx(tmp)
 write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
                        format_headers = TRUE, use_zip64 = FALSE, formats = list(),
-                       format_mat = NULL){
+                       format_mat = NULL, comment_headers = NULL,
+                       comments = list(), comment_mat = NULL){
   if(is.data.frame(x))
     x <- list(x)
   if(!is.list(x) || !all(vapply(x, is.data.frame, logical(1))))
@@ -49,7 +56,7 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
     checkmate::check_flag(format_headers),
     checkmate::check_integerish(format_headers),
     checkmate::check_character(format_headers),
-    checkmate::check_list(format_headers, types = c("integerish", "character")),
+    checkmate::check_list(format_headers, types = c("integerish", "character"))
   )
 
   if (isTRUE(format_headers)) {
@@ -99,6 +106,41 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
   formats <- ret[["formats"]]
   format_mat <- ret[["format_mat"]]
 
+  # process comment_headers ----
+  checkmate::assert(
+    checkmate::check_character(comment_headers, null.ok = TRUE),
+    checkmate::check_list(comment_headers, types = "character", null.ok = TRUE)
+  )
+
+  if (is.character(comment_headers))
+    comment_headers <- list(comment_headers)
+  else if (is.null(comment_headers))
+    comment_headers <- lapply(x, function(df) I(rep(NA_character_, ncol(df))))
+
+  # ensure lengths of vecs in comment_headers match the ncols of dfs in x
+  stopifnot(length(x) == length(comment_headers))
+  stopifnot(all(vapply(seq_along(x), function(i) length(comment_headers[[i]]) == ncol(x[[i]]), NA)))
+
+  # until we implement the rest ...
+  stopifnot(all(vapply(comment_headers, function(vec) is.character(vec) && inherits(vec, "AsIs"), NA)))
+
+  # process comment_mat ----
+  checkmate::assert(
+    checkmate::check_matrix(comment_mat, null.ok = TRUE),
+    checkmate::check_list(comment_mat, types = "matrix", null.ok = TRUE)
+  )
+  if (is.matrix(comment_mat))
+    comment_mat <- list(comment_mat)
+  else if (is.null(comment_mat))
+    comment_mat <- lapply(x, function(df) I(matrix(NA_character_, nrow(df), ncol(df))))
+
+  # ensure dims of mats in comment_mat match those of dfs in x
+  stopifnot(length(x) == length(comment_mat))
+  stopifnot(all(vapply(seq_along(x), function(i) identical(dim(x[[i]]), dim(comment_mat[[i]])), NA)))
+
+  # until we implement the rest ...
+  stopifnot(all(vapply(comment_mat, function(mat) is.character(mat) && inherits(mat, "AsIs"), NA)))
+
   if(any(nchar(names(x)) > 31)){
     warning("Truncating sheet name(s) to 31 characters")
     names(x) <- substring(names(x), 1, 29)
@@ -111,7 +153,7 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
   stopifnot(is.character(path) && length(path))
   path <- normalizePath(path, mustWork = FALSE)
   ret <- .Call(C_write_data_frame_list, x, path, col_names, format_headers, use_zip64,
-               formats, format_mat)
+               formats, format_mat, comment_headers, comment_mat)
   invisible(ret)
 }
 
