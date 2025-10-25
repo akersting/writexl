@@ -18,7 +18,10 @@
 #' @param x data frame or named list of data frames that will be sheets in the xlsx
 #' @param path a file name to write to
 #' @param col_names write column names at the top of the file?
-#' @param format_headers make the \code{col_names} in the xlsx centered and bold
+#' @param format_headers make the \code{col_names} in the xlsx centered and bold?
+#' Can also be a single int or string referencing an element of \code{formats} or
+#' (a list of) such integer/character vectors with one element per col for each
+#' data frame in \code{x}.
 #' @param use_zip64 use \href{https://en.wikipedia.org/wiki/Zip_(file_format)#ZIP64}{zip64}
 #' to enable support for 4GB+ xlsx files. Not all platforms can read this.
 #' @param formats a list of formats, each created by a call to \code{\link{new_format}}
@@ -41,6 +44,36 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
 
   checkmate::assert_list(formats, types = "lxw_format")
 
+  # process format_headers ----
+  checkmate::assert(
+    checkmate::check_flag(format_headers),
+    checkmate::check_integerish(format_headers),
+    checkmate::check_character(format_headers),
+    checkmate::check_list(format_headers, types = c("integerish", "character")),
+  )
+
+  if (isTRUE(format_headers)) {
+    formats <- c(formats,
+                 list(new_format(bold = TRUE, halign = lxw_format_halignments[["LXW_ALIGN_CENTER"]])))
+    format_headers <- length(formats)
+  } else if (isFALSE(format_headers)) {
+    format_headers <- NA_integer_
+  }
+
+  if (is.atomic(format_headers) && length(format_headers) == 1L) {
+    format_headers <- lapply(x, function(df) rep(format_headers, ncol(df)))
+  } else if (is.atomic(format_headers)) {
+    format_headers <- list(format_headers)
+  }
+
+  # ensure lengths of vecs in format_headers match the ncols of dfs in x
+  stopifnot(length(x) == length(format_headers))
+  stopifnot(all(vapply(seq_along(x), function(i) length(format_headers[[i]]) == ncol(x[[i]]), NA)))
+
+  # convert format_headers into a list of integer vectors and replace NA (indicating no format) with 0L
+  format_headers <- normalize_format_spec(format_headers, formats)
+
+  # process format_mat ----
   checkmate::assert(
     checkmate::check_matrix(format_mat, null.ok = TRUE),
     checkmate::check_list(format_mat, types = "matrix", null.ok = TRUE)
@@ -55,24 +88,7 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
   stopifnot(all(vapply(seq_along(x), function(i) identical(dim(x[[i]]), dim(format_mat[[i]])), NA)))
 
   # convert format_mat into a list of integer matrices and replace NA (indicating no format) with 0L
-  format_mat <- lapply(format_mat, function(mat) {
-    if (is.character(mat)) {
-      stopifnot(!is.null(names(formats)))
-      ids <- match(mat, names(formats), nomatch = 0L)
-      if (any(ids == 0L))
-        stop("not all formats used in 'format_mat' are defined in 'formats'")
-
-      ids[is.na(ids)] <- 0L
-
-      matrix(ids, nrow(mat))
-    } else {
-      checkmate::assert_integerish(mat, lower = 1, upper = length(formats))
-      mat <- round(mat)
-      storage.mode(mat) <- "integer"
-      mat[is.na(mat)] <- 0L
-      mat
-    }
-  })
+  format_mat <- normalize_format_spec(format_mat, formats)
 
   # ensure dates and date-times are correctly formatted, except if explicitly requested otherwise
   ret <- fix_formats(x = x, formats = formats, format_mat = format_mat, what = "Date", num_format = "yyyy-mm-dd")
@@ -119,6 +135,31 @@ normalize_df <- function(df){
     df[[i]] <- as.double(df[[i]])
   }
   df
+}
+
+normalize_format_spec <- function(format_spec, formats) {
+  spec_arg <- deparse1(substitute(format_spec))
+
+  lapply(format_spec, function(spec) {
+    if (is.character(spec)) {
+      stopifnot(!is.null(names(formats)))
+      ids <- match(spec, c(names(formats), NA_character_))
+      if (anyNA(ids))
+        stop("not all formats used in '", spec_arg, "' are defined in 'formats'")
+
+      ids[ids > length(formats)] <- 0L  # replace NAs ins spec with 0
+
+      attributes(ids) <- attributes(spec)  # makes ids a matrix if spec is
+      ids
+    } else {
+      if (!isTRUE(checkmate::check_integerish(spec, lower = 1, upper = length(formats))))
+        stop("not all formats used in '", spec_arg, "' are defined in 'formats'")
+      spec <- round(spec)
+      storage.mode(spec) <- "integer"
+      spec[is.na(spec)] <- 0L
+      spec
+    }
+  })
 }
 
 #' Fix Formats used for Date/Date-Time Cols

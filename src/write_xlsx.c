@@ -70,7 +70,6 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   assert_that(Rf_isVectorList(df_list), "Object is not a list");
   assert_that(Rf_isString(file) && Rf_length(file), "Invalid file path");
   assert_that(Rf_isLogical(col_names), "col_names must be logical");
-  assert_that(Rf_isLogical(format_headers), "format_headers must be logical");
 
   //create workbook
   lxw_workbook_options options = {
@@ -88,11 +87,6 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   //how to format timetamps
   lxw_format * datetime = workbook_add_format(workbook);
   format_set_num_format(datetime, "yyyy-mm-dd HH:mm:ss UTC");
-
-  //how to format headers (bold + center)
-  lxw_format * title = workbook_add_format(workbook);
-  format_set_bold(title);
-  format_set_align(title, LXW_ALIGN_CENTER);
 
   //how to format hyperlinks (underline + blue)
   lxw_format * hyperlink = workbook_add_format(workbook);
@@ -212,10 +206,10 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
 
     //create header row
     if(Rf_asLogical(col_names)){
-      for(size_t i = 0; i < Rf_length(names); i++)
-        worksheet_write_string(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(names, i)), NULL);
-      if(Rf_asLogical(format_headers))
-        assert_lxw(worksheet_set_row(sheet, cursor, 15, title));
+      int * this_format_headers = INTEGER(VECTOR_ELT(format_headers, s));
+      for(size_t i = 0; i < Rf_length(names); i++) {
+        worksheet_write_string(sheet, cursor, i, Rf_translateCharUTF8(STRING_ELT(names, i)), formats[this_format_headers[i]]);
+      }
       cursor++;
     }
 
