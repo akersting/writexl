@@ -11,17 +11,17 @@
 \alias{lxw_format_borders}
 \title{Create a New LXW Cell Format}
 \format{
-An object of class \code{integer} of length 5.
+An object of class \code{list} of length 5.
 
-An object of class \code{integer} of length 2.
+An object of class \code{list} of length 2.
 
-An object of class \code{integer} of length 8.
+An object of class \code{list} of length 8.
 
-An object of class \code{integer} of length 5.
+An object of class \code{list} of length 5.
 
-An object of class \code{integer} of length 19.
+An object of class \code{list} of length 19.
 
-An object of class \code{integer} of length 14.
+An object of class \code{list} of length 14.
 }
 \usage{
 new_format(

@@ -3,6 +3,7 @@
 \name{write_xlsx}
 \alias{write_xlsx}
 \alias{writexl}
+\alias{properties}
 \title{Export to xlsx}
 \usage{
 write_xlsx(
@@ -18,6 +19,21 @@ write_xlsx(
   comment_mat = NULL,
   properties = list(),
   custom_properties = list()
+)
+
+properties(
+  ...,
+  title,
+  subject,
+  author,
+  manager,
+  company,
+  category,
+  keywords,
+  comment,
+  status,
+  hyperlink_base,
+  created
 )
 }
 \arguments{
@@ -60,12 +76,17 @@ such matrices, one for each data frame in \code{x} and with matching dimensions.
 
 \item{properties}{a named list with scalar values for some or all of the following
 properties: "title", "subject", "author", "manager", "company", "category",
-"keywords", "comments", "status", "hyperlink_base" and "created". All of the values
-must be strings, except for "created", which must be of type "POSIXct".}
+"keywords", "comment", "status", "hyperlink_base" and "created". All of the values
+must be strings, except for "created", which must be of type "POSIXct".
+\code{properties()} is a convenience function to create a list with the correct names.}
 
 \item{custom_properties}{a named list of scalar values of types "character",
 "logical", "numeric", "Date" or "POSIXct" to set as custom properties for the
-workbook. Excel limits both names and values to 255 characters.}
+workbook. Excel limits both names and (string) values to 255 characters.}
+
+\item{...}{must not be used.}
+
+\item{title, subject, author, manager, company, category, keywords, comment, status, hyperlink_base, created}{scalar property values. All of them are optional.}
 }
 \description{
 Writes a data frame to an xlsx file. To create an xlsx with (multiple) named

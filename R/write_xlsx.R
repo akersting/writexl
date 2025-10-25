@@ -44,11 +44,12 @@
 #' \code{NA} implies no comment for the respective cell.
 #' @param properties a named list with scalar values for some or all of the following
 #' properties: "title", "subject", "author", "manager", "company", "category",
-#' "keywords", "comments", "status", "hyperlink_base" and "created". All of the values
+#' "keywords", "comment", "status", "hyperlink_base" and "created". All of the values
 #' must be strings, except for "created", which must be of type "POSIXct".
+#' \code{properties()} is a convenience function to create a list with the correct names.
 #' @param custom_properties a named list of scalar values of types "character",
 #' "logical", "numeric", "Date" or "POSIXct" to set as custom properties for the
-#' workbook. Excel limits both names and values to 255 characters.
+#' workbook. Excel limits both names and (string) values to 255 characters.
 #' @examples # Roundtrip example with single excel sheet named 'mysheet'
 #' tmp <- write_xlsx(list(mysheet = iris))
 #' readxl::read_xlsx(tmp)
@@ -160,7 +161,7 @@ write_xlsx <- function(x, path = tempfile(fileext = ".xlsx"), col_names = TRUE,
 
   # process properties ----
   all_char_properties <- c("title", "subject", "author", "manager", "company", "category",
-                           "keywords", "comments", "status", "hyperlink_base")
+                           "keywords", "comment", "status", "hyperlink_base")
   checkmate::assert_list(properties, names = "unique")
   checkmate::assert_subset(names(properties), c(all_char_properties, "created"))
   lapply(properties[all_char_properties], checkmate::assert_string, null.ok = TRUE, .var.name = "propterties[[i]]")
@@ -376,17 +377,17 @@ new_format <- function(..., font_name = NULL, font_size = NULL, font_color = NUL
   checkmate::assert_flag(bold, null.ok = TRUE)
   checkmate::assert_flag(italic, null.ok = TRUE)
   underline <- checkmate::assert_int(underline, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(underline, lxw_format_underlines)
+  checkmate::assert_subset(underline, unlist(lxw_format_underlines))
   checkmate::assert_flag(font_strikeout, null.ok = TRUE)
   font_script <- checkmate::assert_int(font_script, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(font_script, lxw_format_scripts)
+  checkmate::assert_subset(font_script, unlist(lxw_format_scripts))
   checkmate::assert_string(num_format, null.ok = TRUE)
   checkmate::assert_flag(unlocked, null.ok = TRUE)
   checkmate::assert_flag(hidden, null.ok = TRUE)
   halign <- checkmate::assert_int(halign, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(halign, lxw_format_halignments)
+  checkmate::assert_subset(halign, unlist(lxw_format_halignments))
   valign <- checkmate::assert_int(valign, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(valign, lxw_format_valignments)
+  checkmate::assert_subset(valign, unlist(lxw_format_valignments))
   checkmate::assert(
     checkmate::check_int(rotation, lower = -90, upper = 90, null.ok = TRUE),
     checkmate::check_int(rotation, lower = 270, upper = 270, null.ok = TRUE)
@@ -397,19 +398,19 @@ new_format <- function(..., font_name = NULL, font_size = NULL, font_color = NUL
   checkmate::assert_flag(shrink, null.ok = TRUE)
   checkmate::assert_flag(font_strikeout, null.ok = TRUE)
   pattern <- checkmate::assert_int(pattern, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(pattern, lxw_format_patterns)
+  checkmate::assert_subset(pattern, unlist(lxw_format_patterns))
   bg_color <- process_color(bg_color)
   fg_color <- process_color(fg_color)
   border <- checkmate::assert_int(border, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(border, lxw_format_borders)
+  checkmate::assert_subset(border, unlist(lxw_format_borders))
   bottom <- checkmate::assert_int(bottom, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(bottom, lxw_format_borders)
+  checkmate::assert_subset(bottom, unlist(lxw_format_borders))
   top <- checkmate::assert_int(top, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(top, lxw_format_borders)
+  checkmate::assert_subset(top, unlist(lxw_format_borders))
   left <- checkmate::assert_int(left, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(left, lxw_format_borders)
+  checkmate::assert_subset(left, unlist(lxw_format_borders))
   right <- checkmate::assert_int(right, null.ok = TRUE, coerce = TRUE)
-  checkmate::assert_subset(right, lxw_format_borders)
+  checkmate::assert_subset(right, unlist(lxw_format_borders))
   border_color <- process_color(border_color)
   bottom_color <- process_color(bottom_color)
   top_color <- process_color(top_color)
@@ -425,7 +426,7 @@ new_format <- function(..., font_name = NULL, font_size = NULL, font_color = NUL
 
 #' @rdname new_format
 #' @export
-lxw_format_underlines <- c(
+lxw_format_underlines <- list(
   LXW_UNDERLINE_NONE = 0L,
   LXW_UNDERLINE_SINGLE = 1L,
   LXW_UNDERLINE_DOUBLE = 2L,
@@ -435,14 +436,14 @@ lxw_format_underlines <- c(
 
 #' @rdname new_format
 #' @export
-lxw_format_scripts <- c(
+lxw_format_scripts <- list(
   LXW_FONT_SUPERSCRIPT = 1L,
   LXW_FONT_SUBSCRIPT = 2L
 )
 
 #' @rdname new_format
 #' @export
-lxw_format_halignments <- c(
+lxw_format_halignments <- list(
   LXW_ALIGN_NONE = 0L,
   LXW_ALIGN_LEFT = 1L,
   LXW_ALIGN_CENTER = 2L,
@@ -455,7 +456,7 @@ lxw_format_halignments <- c(
 
 #' @rdname new_format
 #' @export
-lxw_format_valignments <- c(
+lxw_format_valignments <- list(
   LXW_ALIGN_VERTICAL_TOP = 8L,
   LXW_ALIGN_VERTICAL_BOTTOM = 9L,
   LXW_ALIGN_VERTICAL_CENTER = 10L,
@@ -465,7 +466,7 @@ lxw_format_valignments <- c(
 
 #' @rdname new_format
 #' @export
-lxw_format_patterns <- c(
+lxw_format_patterns <- list(
   LXW_PATTERN_NONE = 0L,
   LXW_PATTERN_SOLID = 1L,
   LXW_PATTERN_MEDIUM_GRAY = 2L,
@@ -489,7 +490,7 @@ lxw_format_patterns <- c(
 
 #' @rdname new_format
 #' @export
-lxw_format_borders <- c(
+lxw_format_borders <- list(
   LXW_BORDER_NONE = 0L,
   LXW_BORDER_THIN = 1L,
   LXW_BORDER_MEDIUM = 2L,
@@ -587,4 +588,16 @@ color2int <- function(col) {
   res <- strtoi(hex, base = 16L)
   attributes(res) <- attributes(col)
   res
+}
+
+#' @rdname write_xlsx
+#' @param ... must not be used.
+#' @param title,subject,author,manager,company,category,keywords,comment,status,hyperlink_base,created
+#' scalar property values. All of them are optional.
+#' @export
+properties <- function(..., title, subject, author, manager, company, category,
+                       keywords, comment, status, hyperlink_base, created) {
+  stopifnot(!length(list(...)))
+  l <- as.list(environment())
+  l[!vapply(l, identical, NA, y = quote(expr =))]
 }
