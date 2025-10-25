@@ -104,8 +104,9 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
   formats[0] = NULL;
   for(size_t i = 1; i < Rf_length(format_list) + 1; i++) {
     SEXP this_format_vec = VECTOR_ELT(format_list, i - 1);
-    SEXP this_names_vec = Rf_getAttrib(this_format_vec, R_NamesSymbol);
+    SEXP this_names_vec = PROTECT(Rf_getAttrib(this_format_vec, R_NamesSymbol));
     formats[i] = workbook_add_format(workbook);
+    assert_that(formats[i], "failed to add format");
 
     for(size_t j = 0; j < Rf_length(this_format_vec); j++) {
       SEXP this_format_j = VECTOR_ELT(this_format_vec, j);
@@ -189,6 +190,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
         Rf_error(this_name_j);
       }
     }
+    UNPROTECT(1); //this_names_vec
   }
 
   //iterate over sheets
