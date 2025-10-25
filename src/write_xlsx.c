@@ -236,7 +236,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
       } else if (strcmp(this_name_j, "right_color") == 0) {
         format_set_right_color(formats[i], Rf_asInteger(this_format_j));
       } else {
-        Rf_error(this_name_j);
+        Rf_error("%s", this_name_j);
       }
     }
     UNPROTECT(1); //this_names_vec
@@ -288,7 +288,7 @@ SEXP C_write_data_frame_list(SEXP df_list, SEXP file, SEXP col_names, SEXP forma
       } else if (strcmp(this_name_j, "y_offset") == 0) {
         comments[i].options.y_offset = Rf_asInteger(this_comment_j);
       } else {
-        Rf_error(this_name_j);
+        Rf_error("%s", this_name_j);
       }
     }
     UNPROTECT(1); //this_names_vec
